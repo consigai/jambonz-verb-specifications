@@ -77,7 +77,10 @@
       "referHook": "object|string",
       "earlyMedia": "boolean",
       "autoStreamTts": "boolean",
-      "disableTtsCache": "boolean"
+      "disableTtsCache": "boolean",
+      "trackTtsPlayout": "boolean",
+      "noiseIsolation": "#noiseIsolation",
+      "turnTaking": "#turnTaking"
     },
     "required": []
   },
@@ -281,6 +284,7 @@
       "statusHook": "object|string",
       "enterHook": "object|string",
       "record": "#record",
+      "listen": "#listen",
       "distributeDtmf": "boolean"
     },
     "required": [
@@ -314,7 +318,11 @@
       "amd": "#amd",
       "dub": ["#dub"],
       "tag": "object",
-      "forwardPAI": "boolean"
+      "forwardPAI": "boolean",
+      "srtpEncryption": {
+        "type": "string",
+        "enum": ["sdes", "dtls"]
+      }
     },
     "required": [
       "target"
@@ -330,7 +338,7 @@
       "region": "string",
       "model": {
         "type": "string",
-        "enum": ["es", "cx"]
+        "enum": ["es", "cx", "ces"]
       },
       "lang": "string",
       "actionHook": "object|string",
@@ -425,33 +433,6 @@
       "url"
     ]
   },
-  "stream": {
-    "properties": {
-      "id": "string",
-      "actionHook": "object|string",
-      "auth": "#auth",
-      "finishOnKey": "string",
-      "maxLength": "number",
-      "metadata": "object",
-      "mixType": {
-        "type": "string",
-        "enum": ["mono", "stereo", "mixed"]
-      },
-      "passDtmf": "boolean",
-      "playBeep": "boolean",
-      "disableBidirectionalAudio": "boolean",
-      "bidirectionalAudio": "#bidirectionalAudio",
-      "sampleRate": "number",
-      "timeout": "number",
-      "transcribe": "#transcribe",
-      "url": "string",
-      "wsAuth": "#auth",
-      "earlyMedia": "boolean"
-    },
-    "required": [
-      "url"
-    ]
-  },
   "llm": {
     "properties": {
       "id": "string",
@@ -535,6 +516,12 @@
         "type": "string",
         "enum": ["startCallRecording", "stopCallRecording", "pauseCallRecording", "resumeCallRecording"]
       },
+      "type" : {
+        "type" : "string",
+        "enum" : ["cloud", "siprec"]
+
+      },
+      "silence": "boolean",
       "recordingID": "string",
       "siprecServerURL": "string|array",
       "headers": "object"
@@ -546,7 +533,8 @@
   "redirect": {
     "properties": {
       "id": "string",
-      "actionHook": "object|string"
+      "actionHook": "object|string",
+      "statusHook": "object|string"
     },
     "required": [
       "actionHook"
@@ -682,6 +670,7 @@
       "fallbackLabel": "string",
       "fallbackLanguage": "string",
       "vad": "#vad",
+      "autogeneratePrompt": "boolean",
       "hints": "array",
       "hintsBoost": "number",
       "altLanguages": "array",
@@ -837,7 +826,8 @@
       "speechStartTimeoutMs": "number",
       "speechEndTimeoutMs": "number",
       "enableVoiceActivityEvents": "boolean",
-      "transcriptNormalization": "array"
+      "transcriptNormalization": "array",
+      "parentPath": "string"
     }
   },
   "houndifyOptions": {
@@ -875,7 +865,8 @@
       "sessionTimeout": "number",
       "connectionTimeout": "number",
       "customVocabulary": "array",
-      "languageModel": "string"
+      "languageModel": "string",
+      "audioQueryAbsoluteTimeout": "number"
     }
   },
   "elevenlabsOptions": {
@@ -979,7 +970,8 @@
       "eotTimeoutMs": "number",
       "mipOptOut": "boolean",
       "entityPrompt": "string",
-      "eagerEotThreshold":"number"
+      "eagerEotThreshold":"number",
+      "languageHints": "array"
     }
   },
   "sonioxOptions": {
@@ -1066,6 +1058,16 @@
   },
   "speechmaticsOptions": {
     "properties": {
+      "host": "string",
+      "profile": {
+        "type": "string",
+        "enum": [
+          "adaptive",
+          "agile",
+          "smart",
+          "external"
+        ]
+      },
       "transcription_config": "#sm_transcriptionConfig",
       "translation_config": "#sm_translationConfig",
       "audio_events_config_config": "#sm_audioEventsConfig"
@@ -1080,6 +1082,7 @@
       "additional_vocab": "array",
       "diarization": "string",
       "speaker_diarization_config": "#sm_speakerDiarizationConfig",
+      "conversation_config": "#sm_conversationConfig",
       "enable_partials": "boolean",
       "max_delay": "number",
       "max_delay_mode": {
@@ -1103,6 +1106,13 @@
     "properties": {
       "speaker_sensitivity": "number",
       "max_speakers": "number"
+    },
+    "required": [
+    ]
+  },
+  "sm_conversationConfig": {
+    "properties": {
+      "end_of_utterance_silence_trigger": "number"
     },
     "required": [
     ]
@@ -1221,10 +1231,17 @@
           "v3"
         ]
       },
+      "speechModel": "string",
       "formatTurns": "boolean",
       "endOfTurnConfidenceThreshold": "number",
       "minEndOfTurnSilenceWhenConfident": "number",
-      "maxTurnSilence": "number"
+      "maxTurnSilence": "number",
+      "minTurnSilence": "number",
+      "keyterms": "array",
+      "prompt": "string",
+      "languageDetection": "boolean",
+      "vadThreshold": "number",
+      "inactivityTimeout": "number"
     }
   },
   "resource": {
@@ -1370,30 +1387,53 @@
       "id": "string",
       "stt": "#recognizer",
       "tts": "#synthesizer",
-      "vad": "#vad",
-      "turnDetection": "#turnDetectionPipeline",
       "llm": "#llm",
-      "preflightLlm": "boolean",
+      "turnDetection": "string|object",
+      "bargeIn": "#bargeInPipeline",
       "actionHook": "object|string",
-      "eventHook": "object|string"
+      "eventHook": "object|string",
+      "toolHook": "object|string",
+      "greeting": "boolean",
+      "earlyGeneration": "boolean",
+      "noiseIsolation": "string|#noiseIsolationPipeline",
+      "mcpServers": ["#mcpServer"],
+      "noResponseTimeout": "number"
     },
     "required": [
-      "stt",
-      "llm",
-      "tts"
+      "llm"
     ]
   },
-  "turnDetectionPipeline": {
+  "bargeInPipeline": {
     "properties": {
-      "vendor": {
-        "type": "string",
-        "enum": ["krisp"]
+      "enable": "boolean",
+      "minSpeechDuration": "number",
+      "sticky": "boolean"
+    }
+  },
+  "noiseIsolationPipeline": {
+    "properties": {
+      "mode": "string",
+      "level": "number",
+      "direction": {
+        "enum": ["read", "write"]
       },
+      "model": "string"
+    }
+  },
+  "noiseIsolation" : {
+    "properties": {
+      "enable": "boolean",
+      "vendor": "string",
+      "level": "number",
+      "model": "string"
+    }
+  },
+  "turnTaking": {
+    "properties": {
+      "enable": "boolean",
+      "vendor": "string",
       "threshold": "number",
-      "eagerEotThreshold": "number"
-    },
-    "required": [
-      "vendor"
-    ]
+      "model": "string"
+    }
   }
 }
